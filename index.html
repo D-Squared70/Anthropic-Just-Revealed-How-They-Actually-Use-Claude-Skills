@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Four Types of Claude Skills</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sorts+Mill+Goudy:ital@0;1&family=Libre+Franklin:wght@300;400;500;600&family=Oxygen+Mono&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#100E0B;
+  --ink:#EAE4D6;
+  --ink2:#C9C2B2;
+  --dim:#8B8478;
+  --faint:rgba(234,228,214,.16);
+  --sky:#5B9DF9; --amber:#E3A93C; --jade:#3FBE8E; --violet:#A98BF6;
+  --serif:'Sorts Mill Goudy',serif;
+  --sans:'Libre Franklin',sans-serif;
+  --mono:'Oxygen Mono',monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;background:var(--bg);overflow:hidden}
+body{font-family:var(--sans);color:var(--ink)}
+#stage{position:fixed;inset:0;background:var(--bg)}
+#stage::before{content:'';position:absolute;inset:0;background:radial-gradient(120% 70% at 50% -10%,rgba(234,228,214,.045),transparent 60%);pointer-events:none}
+#deck{position:absolute;left:50%;top:50%;height:720px;transform-origin:center;--accent:#D9A441}
+
+/* ---------- chrome ---------- */
+#counter{position:absolute;top:40px;right:44px;font-family:var(--mono);font-size:12px;letter-spacing:.18em;color:var(--dim);z-index:6}
+#nav{position:absolute;left:38px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:17px;z-index:6}
+.nv{display:flex;align-items:center;gap:12px;cursor:pointer}
+.nv .mk{width:19px;height:12px;border:1.4px solid var(--faint);border-top:none;position:relative;flex:none;transition:border-color .35s}
+.nv .mk::after{content:'';position:absolute;left:50%;bottom:2px;transform:translateX(-50%);width:6px;height:6px;border-radius:50%;background:transparent;transition:background .35s}
+.nv .lb{font-size:12.5px;font-weight:400;letter-spacing:.02em;color:rgba(234,228,214,.30);transition:color .35s;white-space:nowrap}
+.nv.done .mk{border-color:rgba(234,228,214,.30)}
+.nv.done .mk::after{background:rgba(234,228,214,.30)}
+.nv.done .lb{color:rgba(234,228,214,.42)}
+.nv.act .mk{border-color:var(--accent);box-shadow:0 3px 14px color-mix(in srgb,var(--accent) 40%,transparent)}
+.nv.act .mk::after{background:var(--accent)}
+.nv.act .lb{color:var(--ink);font-weight:500}
+
+/* ---------- slides ---------- */
+.slide{position:absolute;inset:0;padding:58px 60px 40px 232px;display:none}
+.slide.active{display:block}
+.body{max-width:1060px;margin:0 auto;height:100%}
+.kick{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:11.5px;letter-spacing:.24em;color:var(--dim);margin-bottom:22px}
+.kick::before{content:'';width:8px;height:8px;background:var(--accent);flex:none}
+h1{font-family:var(--serif);font-weight:400;font-size:47px;line-height:1.12;letter-spacing:.002em;margin-bottom:30px}
+h1 em{font-style:italic;color:var(--accent)}
+.sub{font-family:var(--mono);font-size:13px;letter-spacing:.12em;color:var(--dim);margin:-16px 0 26px}
+
+/* type sort tile (html) */
+.sort{display:flex;align-items:center;justify-content:center;border:1.6px solid var(--ink2);font-family:var(--serif);color:var(--ink);flex:none}
+
+/* chips */
+.chip{display:inline-flex;align-items:center;gap:9px;font-family:var(--mono);font-size:11.5px;letter-spacing:.13em;color:var(--ink2);border:1px solid var(--faint);padding:9px 15px;border-radius:4px}
+.chip::before{content:'';width:6px;height:6px;background:var(--accent);flex:none}
+.chip.acc{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.chip.bare::before{display:none}
+
+/* svg text */
+svg{display:block}
+.ml{font-family:var(--mono);font-size:12px;fill:var(--dim);letter-spacing:.13em}
+.ml2{font-family:var(--mono);font-size:11px;fill:var(--dim);letter-spacing:.1em}
+.mi{font-family:var(--mono);font-size:12px;fill:var(--ink2);letter-spacing:.1em}
+.sl{font-family:var(--serif);fill:var(--ink)}
+
+/* prompt panel */
+.pwrap{position:relative;max-width:920px}
+.ptab{position:absolute;top:-9px;left:24px;font-family:var(--mono);font-size:10.5px;letter-spacing:.26em;color:var(--accent);background:var(--bg);padding:0 10px}
+.prompt{border:1px solid rgba(234,228,214,.22);border-radius:6px;padding:30px 36px;font-family:var(--mono);font-size:19px;line-height:1.74;color:#E2DCCC}
+.prompt p+p{margin-top:.9em}
+.var{font-family:var(--mono);background:color-mix(in srgb,var(--accent) 13%,transparent);border:1px solid color-mix(in srgb,var(--accent) 50%,transparent);color:var(--accent);padding:0 8px;border-radius:5px;white-space:nowrap;font-size:.94em}
+.hl{background:color-mix(in srgb,var(--accent) 12%,transparent);border-bottom:2px solid var(--accent);color:#F6F1E2;padding:0 3px}
+
+/* spotlight + reveal */
+.shi{transition:opacity .4s}
+.shi.dim{opacity:.16}
+.fade{opacity:.13;transition:opacity .4s}
+.fade.done{opacity:.34}
+.fade.lit{opacity:1}
+
+/* S2 rows */
+.trow{display:flex;align-items:center;gap:34px;padding:30px 6px;border-bottom:1px solid var(--faint)}
+.trow .sort{width:72px;height:72px;font-size:38px}
+.trow .tname{font-family:var(--serif);font-size:31px;line-height:1.1}
+.trow .trole{font-size:15.5px;font-weight:300;color:var(--dim);margin-top:7px}
+.trow .tmid{flex:1}
+.trow .chips{display:flex;flex-direction:column;gap:9px;align-items:flex-start}
+.trow .chips .chip{font-size:10.5px;padding:7px 13px}
+.trow.cur .sort{border-color:var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 8%,transparent)}
+.trow.cur{border-bottom-color:color-mix(in srgb,var(--c) 45%,transparent)}
+.trow.cur .chip::before{background:var(--c)}
+
+/* S7 rules ledger */
+.ledger{max-width:960px}
+.lrow{display:flex;align-items:baseline;gap:26px;padding:19px 6px;border-bottom:1px solid var(--faint)}
+.lrow .idx{font-family:var(--mono);font-size:11px;color:var(--dim);letter-spacing:.1em;flex:none;width:26px}
+.lrow .rt{font-family:var(--serif);font-style:italic;font-size:22px;color:var(--ink);flex:1}
+.lrow .tag{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;flex:none}
+.lrow.keep .tag{color:var(--accent)}
+.lrow.cut .rt{color:rgba(234,228,214,.34);text-decoration:line-through;text-decoration-color:rgba(234,228,214,.5);text-decoration-thickness:1px}
+.lrow.cut .tag{color:var(--dim)}
+
+/* recap */
+.recap{display:flex;flex-direction:column;max-width:900px}
+.rrow{display:flex;align-items:center;gap:26px;padding:17px 4px}
+.rrow .sort{width:46px;height:46px;font-size:24px;border-color:var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 8%,transparent)}
+.rrow .rtx{font-size:22px;font-weight:300;color:var(--ink)}
+.rrow .rtx b{font-weight:500;color:var(--c)}
+</style>
+</head>
+<body>
+<div id="stage">
+<div id="deck">
+  <div id="counter">01 / 16</div>
+  <nav id="nav"></nav>
+
+  <!-- S1 · THE SORT -->
+  <section class="slide" data-ch="0">
+    <div class="body">
+      <div class="kick">THE SORT</div>
+      <h1>Hundreds of skills. <em>Four</em> types.</h1>
+      <svg viewBox="0 0 1000 330" style="width:100%;max-width:1000px;margin-top:16px">
+        <g stroke="#6E6759" stroke-width="1.2" fill="none" opacity=".85">
+          <rect x="58" y="72" width="10" height="10"/><rect x="86" y="64" width="10" height="10"/><rect x="114" y="78" width="10" height="10"/><rect x="142" y="60" width="10" height="10"/><rect x="170" y="74" width="10" height="10"/><rect x="198" y="66" width="10" height="10"/>
+          <rect x="64" y="104" width="10" height="10"/><rect x="96" y="110" width="10" height="10"/><rect x="126" y="98" width="10" height="10"/><rect x="156" y="112" width="10" height="10"/><rect x="186" y="100" width="10" height="10"/><rect x="212" y="92" width="10" height="10"/>
+          <rect x="54" y="140" width="10" height="10"/><rect x="82" y="148" width="10" height="10"/><rect x="112" y="136" width="10" height="10"/><rect x="140" y="150" width="10" height="10"/><rect x="172" y="138" width="10" height="10"/><rect x="200" y="146" width="10" height="10"/>
+          <rect x="62" y="182" width="10" height="10"/><rect x="92" y="176" width="10" height="10"/><rect x="122" y="188" width="10" height="10"/><rect x="152" y="174" width="10" height="10"/><rect x="182" y="186" width="10" height="10"/><rect x="208" y="178" width="10" height="10"/>
+          <rect x="72" y="216" width="10" height="10"/><rect x="102" y="224" width="10" height="10"/><rect x="132" y="212" width="10" height="10"/><rect x="162" y="226" width="10" height="10"/><rect x="192" y="214" width="10" height="10"/><rect x="216" y="222" width="10" height="10"/>
+        </g>
+        <text class="ml" x="140" y="288" text-anchor="middle">HUNDREDS OF SKILLS</text>
+        <text class="ml2" x="140" y="310" text-anchor="middle">INSIDE ANTHROPIC</text>
+        <line class="arr" x1="252" y1="150" x2="312" y2="150" stroke="#8B8478" stroke-width="1.6"/>
+        <g stroke="#9A9384" stroke-width="1.4" fill="none">
+          <path d="M340 88 L340 128 L380 128 L380 88"/><path d="M396 88 L396 128 L436 128 L436 88"/><path d="M452 88 L452 128 L492 128 L492 88"/>
+          <path d="M340 144 L340 184 L380 184 L380 144"/><path d="M396 144 L396 184 L436 184 L436 144"/><path d="M452 144 L452 184 L492 184 L492 144"/>
+          <path d="M340 200 L340 240 L380 240 L380 200"/><path d="M396 200 L396 240 L436 240 L436 200"/><path d="M452 200 L452 240 L492 240 L492 200"/>
+        </g>
+        <text class="ml" x="416" y="288" text-anchor="middle">NINE BUCKETS</text>
+        <text class="ml2" x="416" y="310" text-anchor="middle">ENGINEER-SPEAK</text>
+        <line class="arr" x1="516" y1="150" x2="576" y2="150" stroke="#D9A441" stroke-width="1.8"/>
+        <g>
+          <rect x="604" y="110" width="80" height="80" fill="none" stroke="#D9A441" stroke-width="1.8"/>
+          <rect x="700" y="110" width="80" height="80" fill="none" stroke="#D9A441" stroke-width="1.8"/>
+          <rect x="796" y="110" width="80" height="80" fill="none" stroke="#D9A441" stroke-width="1.8"/>
+          <rect x="892" y="110" width="80" height="80" fill="none" stroke="#D9A441" stroke-width="1.8"/>
+          <text class="sl" x="644" y="164" font-size="40" text-anchor="middle">D</text>
+          <text class="sl" x="740" y="164" font-size="40" text-anchor="middle">F</text>
+          <text class="sl" x="836" y="164" font-size="40" text-anchor="middle">C</text>
+          <text class="sl" x="932" y="164" font-size="40" text-anchor="middle">R</text>
+        </g>
+        <text class="ml" x="788" y="288" text-anchor="middle">FOUR TYPES</text>
+        <text class="ml2" x="788" y="310" text-anchor="middle">FOR BUSINESS WORK</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- S2 · THE FIRST TWO — spotlight -->
+  <section class="slide" data-ch="1" data-spot="1">
+    <div class="body">
+      <div class="kick">THE FIRST TWO</div>
+      <h1>The <em>two</em> everyone builds.</h1>
+      <div style="max-width:1000px">
+        <div class="trow shi" data-s="1" style="--c:var(--sky)">
+          <div class="sort">D</div>
+          <div class="tmid">
+            <div class="tname">Doers</div>
+            <div class="trole">Runs a recurring task in one command.</div>
+          </div>
+          <div class="chips">
+            <span class="chip bare">MONDAY FOLLOW-UP EMAIL</span>
+            <span class="chip bare">WEEKLY RECAP</span>
+            <span class="chip bare">PROPOSAL · FIRST PASS</span>
+          </div>
+        </div>
+        <div class="trow shi" data-s="2" style="--c:var(--amber)">
+          <div class="sort">F</div>
+          <div class="tmid">
+            <div class="tname">Formatters</div>
+            <div class="trole">Makes the output look right, every time.</div>
+          </div>
+          <div class="chips">
+            <span class="chip bare">YOUR PROPOSAL LAYOUT</span>
+            <span class="chip bare">DECK IN BRAND COLORS</span>
+            <span class="chip bare">REPORT TEMPLATE</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- S3 · SHELVES, TWO EMPTY -->
+  <section class="slide" data-ch="1">
+    <div class="body">
+      <div class="kick">YOUR LIBRARY</div>
+      <h1>Two shelves are <em>empty</em>.</h1>
+      <svg viewBox="0 0 900 400" style="width:100%;max-width:900px;margin-top:6px">
+        <g stroke="rgba(234,228,214,.28)" stroke-width="1.5">
+          <line x1="40" y1="96" x2="860" y2="96"/>
+          <line x1="40" y1="192" x2="860" y2="192"/>
+          <line x1="40" y1="288" x2="860" y2="288"/>
+          <line x1="40" y1="384" x2="860" y2="384"/>
+        </g>
+        <text class="ml2" x="40" y="116">DOERS</text>
+        <text class="ml2" x="40" y="212">FORMATTERS</text>
+        <g stroke="#A79F8F" stroke-width="1.5" fill="rgba(234,228,214,.05)">
+          <rect x="200" y="51" width="44" height="44"/><rect x="264" y="51" width="44" height="44"/><rect x="328" y="51" width="44" height="44"/><rect x="392" y="51" width="44" height="44"/>
+          <rect x="200" y="147" width="44" height="44"/><rect x="264" y="147" width="44" height="44"/><rect x="328" y="147" width="44" height="44"/>
+        </g>
+        <g class="sl" font-size="23" text-anchor="middle" fill="#C9C2B2">
+          <text x="222" y="81">D</text><text x="286" y="81">D</text><text x="350" y="81">D</text><text x="414" y="81">D</text>
+          <text x="222" y="177">F</text><text x="286" y="177">F</text><text x="350" y="177">F</text>
+        </g>
+        <rect x="200" y="243" width="44" height="44" fill="none" stroke="#5B9DF9" stroke-width="1.5" stroke-dasharray="5 5"/>
+        <text x="222" y="276" font-family="Sorts Mill Goudy,serif" font-style="italic" font-size="27" fill="#5B9DF9" text-anchor="middle">?</text>
+        <rect x="200" y="339" width="44" height="44" fill="none" stroke="#5B9DF9" stroke-width="1.5" stroke-dasharray="5 5"/>
+        <text x="222" y="372" font-family="Sorts Mill Goudy,serif" font-style="italic" font-size="27" fill="#5B9DF9" text-anchor="middle">?</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- S4 · CHECKS — the turn + points at something real -->
+  <section class="slide" data-ch="2">
+    <div class="body">
+      <div class="kick">CHECKERS</div>
+      <h1>The biggest jump came from <em>checking</em>.</h1>
+      <svg viewBox="0 0 940 300" style="width:100%;max-width:940px;margin-top:22px">
+        <g fill="none" stroke="rgba(234,228,214,.3)" stroke-width="1.4">
+          <rect x="60" y="31" width="168" height="58" rx="4"/><rect x="712" y="31" width="168" height="58" rx="4"/>
+          <rect x="60" y="136" width="168" height="58" rx="4"/><rect x="712" y="136" width="168" height="58" rx="4"/>
+          <rect x="60" y="241" width="168" height="58" rx="4"/><rect x="712" y="241" width="168" height="58" rx="4"/>
+        </g>
+        <g class="mi" text-anchor="middle">
+          <text x="144" y="65">THE INVOICE</text><text x="796" y="65">RATE CARD</text>
+          <text x="144" y="170">THE REPORT</text><text x="796" y="170">SOURCE FILES</text>
+          <text x="144" y="275">THE EMAIL</text><text x="796" y="275">APPROVED TERMS</text>
+        </g>
+        <g stroke="rgba(234,228,214,.25)" stroke-width="1.3">
+          <line x1="228" y1="60" x2="450" y2="60"/><line x1="490" y1="60" x2="712" y2="60"/>
+          <line x1="228" y1="165" x2="450" y2="165"/><line x1="490" y1="165" x2="712" y2="165"/>
+          <line x1="228" y1="270" x2="450" y2="270"/><line x1="490" y1="270" x2="712" y2="270"/>
+        </g>
+        <g class="chk"></g>
+        <g class="ml2" text-anchor="middle" fill="#B9B2A2">
+          <text x="470" y="38">EVERY RATE MATCHES</text>
+          <text x="470" y="143">EVERY NUMBER TRACES BACK</text>
+          <text x="470" y="248">EVERY PROMISE APPROVED</text>
+        </g>
+      </svg>
+    </div>
+  </section>
+
+  <!-- S5 · CAVEAT — start inside a Doer -->
+  <section class="slide" data-ch="2">
+    <div class="body">
+      <div class="kick">CHECKERS · START SMALL</div>
+      <h1>Start as a <em>line</em> inside a Doer.</h1>
+      <svg viewBox="0 0 860 320" style="width:100%;max-width:860px;margin-top:8px">
+        <rect x="80" y="70" width="46" height="46" fill="rgba(63,190,142,.09)" stroke="#3FBE8E" stroke-width="1.5"/>
+        <text x="103" y="102" font-family="Sorts Mill Goudy,serif" font-size="24" fill="#3FBE8E" text-anchor="middle">C</text>
+        <text x="103" y="140" font-family="Oxygen Mono,monospace" font-size="10.5" letter-spacing=".12em" fill="#3FBE8E" text-anchor="middle">THE CHECKS</text>
+        <rect x="80" y="180" width="46" height="46" fill="rgba(169,139,246,.09)" stroke="#A98BF6" stroke-width="1.5"/>
+        <text x="103" y="212" font-family="Sorts Mill Goudy,serif" font-size="24" fill="#A98BF6" text-anchor="middle">R</text>
+        <text x="103" y="250" font-family="Oxygen Mono,monospace" font-size="10.5" letter-spacing=".12em" fill="#A98BF6" text-anchor="middle">THE RULES</text>
+        <path class="arrp" d="M 134 93 C 230 93, 330 198, 426 223" fill="none" stroke="#3FBE8E" stroke-width="1.5"/>
+        <path class="arrp" d="M 134 203 C 230 203, 330 227, 426 232" fill="none" stroke="#A98BF6" stroke-width="1.5"/>
+        <rect x="430" y="52" width="360" height="216" rx="4" fill="none" stroke="rgba(234,228,214,.3)" stroke-width="1.4"/>
+        <text x="610" y="84" font-family="Oxygen Mono,monospace" font-size="11" letter-spacing=".12em" fill="#B9B2A2" text-anchor="middle">PROPOSAL · A DOER SKILL</text>
+        <g stroke="rgba(234,228,214,.22)" stroke-width="1.2">
+          <line x1="460" y1="112" x2="760" y2="112"/>
+          <line x1="460" y1="138" x2="722" y2="138"/>
+          <line x1="460" y1="164" x2="748" y2="164"/>
+          <line x1="460" y1="190" x2="700" y2="190"/>
+        </g>
+        <rect x="454" y="210" width="312" height="34" rx="4" fill="rgba(63,190,142,.08)" stroke="#3FBE8E" stroke-width="1.4"/>
+        <text x="610" y="231" font-family="Oxygen Mono,monospace" font-size="11" letter-spacing=".1em" fill="#3FBE8E" text-anchor="middle">+ ONE LINE IN THE INSTRUCTIONS</text>
+      </svg>
+      <div style="margin-top:22px"><span class="chip bare" style="border-style:dashed">SPLIT THEM OUT LATER — THE REUSE TEST</span></div>
+    </div>
+  </section>
+
+  <!-- S6 · PROMPT 1 — CHECKER -->
+  <section class="slide" data-ch="2">
+    <div class="body">
+      <div class="kick">CHECKERS · THE PROMPT</div>
+      <h1>Build it from work you <em>approved</em>.</h1>
+      <div class="pwrap">
+        <div class="ptab">PROMPT</div>
+        <div class="prompt" style="font-size:19px">
+          <p>Study this approved <span class="var">[proposal]</span>. Write a <span class="hl">pass/fail checklist</span> for this task — 5 to 8 checks, each a <span class="hl">yes/no question</span> tied to <span class="hl">something you can point to</span> (a number, a source, a line). Then add this to the bottom of my <span class="var">[skill name]</span> skill:</p>
+          <p>“When the task is done, grade the work against every check. Show me a pass/fail table. Fix any fail and grade again before presenting.”</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- S7 · RULES — GOTCHAS -->
+  <section class="slide" data-ch="3">
+    <div class="body">
+      <div class="kick">RULES</div>
+      <h1>Write down what only <em>you</em> know.</h1>
+      <div style="margin:-6px 0 22px"><span class="chip acc">THE BAR — WOULD A SMART NEW HIRE GET IT WRONG?</span></div>
+      <div class="ledger">
+        <div class="lrow keep"><span class="idx">01</span><span class="rt">“Acme gets net-45 — our standard is net-30.”</span><span class="tag">KEEP</span></div>
+        <div class="lrow keep"><span class="idx">02</span><span class="rt">“The March dashboard is wrong — use the finance export.”</span><span class="tag">KEEP</span></div>
+        <div class="lrow keep"><span class="idx">03</span><span class="rt">“Client calls stay off Fridays.”</span><span class="tag">KEEP</span></div>
+        <div class="lrow keep"><span class="idx">04</span><span class="rt">“Travel is billed at cost.”</span><span class="tag">KEEP</span></div>
+        <div class="lrow cut"><span class="idx">05</span><span class="rt">“Write in a professional tone.”</span><span class="tag">CUT · IT ALREADY KNOWS</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- S8 · PROMPT 2 — INTERVIEW -->
+  <section class="slide" data-ch="3">
+    <div class="body">
+      <div class="kick">RULES · THE PROMPT</div>
+      <h1>Get <em>interviewed</em> for them.</h1>
+      <div class="pwrap">
+        <div class="ptab">PROMPT</div>
+        <div class="prompt" style="font-size:17.5px">
+          <p>Interview me to pull out the rules I keep in my head about <span class="var">[task]</span>. Ask <span class="hl">one question at a time</span> — let each answer shape your next question. <span class="hl">Hunt for exceptions</span>: clients I treat differently, numbers people get wrong, files that lie, steps that look optional but aren’t. Stop at 10 questions. Then write what you learned as a “Gotchas” list — one line per rule, <span class="hl">only rules a smart new hire would get wrong</span> — and add it to my <span class="var">[skill name]</span> skill.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- S9 · THE REUSE TEST -->
+  <section class="slide" data-ch="4">
+    <div class="body">
+      <div class="kick">THE REUSE TEST</div>
+      <h1>One question decides where it <em>lives</em>.</h1>
+      <svg viewBox="0 0 980 448" style="width:100%;max-width:980px;margin-top:2px">
+        <rect x="335" y="14" width="310" height="46" rx="4" fill="none" stroke="rgba(234,228,214,.32)" stroke-width="1.4"/>
+        <text class="mi" x="490" y="43" text-anchor="middle">HOW MANY DOERS NEED IT?</text>
+        <path class="arrp" d="M 425 60 C 380 96, 320 96, 272 122" fill="none" stroke="#8B8478" stroke-width="1.6"/>
+        <path class="arrp" d="M 555 60 C 600 96, 660 96, 708 122" fill="none" stroke="#46C4D6" stroke-width="1.8"/>
+        <text class="ml" x="250" y="152" text-anchor="middle">ONE</text>
+        <text x="730" y="152" text-anchor="middle" font-family="Oxygen Mono,monospace" font-size="12" letter-spacing=".13em" fill="#46C4D6">SEVERAL</text>
+        <g fill="none" stroke="rgba(234,228,214,.3)" stroke-width="1.4">
+          <rect x="150" y="182" width="200" height="130" rx="4"/>
+        </g>
+        <text class="ml2" x="250" y="212" text-anchor="middle">PROPOSAL · A DOER</text>
+        <rect x="172" y="230" width="156" height="62" rx="3" fill="none" stroke="rgba(234,228,214,.35)" stroke-width="1.2" stroke-dasharray="5 5"/>
+        <text class="ml2" x="250" y="256" text-anchor="middle">RULES · CHECKS</text>
+        <g stroke="rgba(234,228,214,.25)" stroke-width="1.1">
+          <line x1="196" y1="270" x2="304" y2="270"/><line x1="196" y1="280" x2="280" y2="280"/>
+        </g>
+        <text class="ml2" x="250" y="352" text-anchor="middle">KEEP IT EMBEDDED</text>
+        <g fill="none" stroke="rgba(234,228,214,.3)" stroke-width="1.4">
+          <rect x="555" y="182" width="120" height="40" rx="4"/><rect x="693" y="182" width="120" height="40" rx="4"/><rect x="831" y="182" width="120" height="40" rx="4"/>
+        </g>
+        <g class="ml2" text-anchor="middle">
+          <text x="615" y="207">PROPOSAL</text><text x="753" y="207">INVOICE</text><text x="891" y="207">RENEWAL</text>
+        </g>
+        <path class="arrp" d="M 615 222 C 615 250, 665 256, 700 271" fill="none" stroke="#46C4D6" stroke-width="1.5"/>
+        <line class="arr" x1="753" y1="222" x2="753" y2="272" stroke="#46C4D6" stroke-width="1.5"/>
+        <path class="arrp" d="M 891 222 C 891 250, 841 256, 806 271" fill="none" stroke="#46C4D6" stroke-width="1.5"/>
+        <rect x="631" y="278" width="244" height="104" rx="5" fill="rgba(70,196,214,.05)" stroke="#46C4D6" stroke-width="1.8"/>
+        <rect x="653" y="294" width="26" height="26" fill="rgba(169,139,246,.09)" stroke="#A98BF6" stroke-width="1.4"/>
+        <text x="666" y="313" font-family="Sorts Mill Goudy,serif" font-size="15" fill="#A98BF6" text-anchor="middle">R</text>
+        <text x="693" y="312" font-family="Oxygen Mono,monospace" font-size="11" letter-spacing=".08em" fill="#B9B2A2">PRICING-RULES</text>
+        <rect x="653" y="336" width="26" height="26" fill="rgba(63,190,142,.09)" stroke="#3FBE8E" stroke-width="1.4"/>
+        <text x="666" y="355" font-family="Sorts Mill Goudy,serif" font-size="15" fill="#3FBE8E" text-anchor="middle">C</text>
+        <text x="693" y="354" font-family="Oxygen Mono,monospace" font-size="11" letter-spacing=".08em" fill="#B9B2A2">OUTPUT-CHECKER</text>
+        <text x="753" y="414" text-anchor="middle" font-family="Oxygen Mono,monospace" font-size="11" letter-spacing=".12em" fill="#46C4D6">FIX IT ONCE — FIXED EVERYWHERE</text>
+        <text x="753" y="440" text-anchor="middle" font-family="Oxygen Mono,monospace" font-size="11" letter-spacing=".12em" fill="#3FBE8E">THE CHECKER BRINGS FRESH EYES</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- S10 · PROMPT 3 — PROMOTE -->
+  <section class="slide" data-ch="4">
+    <div class="body">
+      <div class="kick">THE REUSE TEST · THE PROMPT</div>
+      <h1>Promote them to their <em>own</em> skill.</h1>
+      <div style="margin:-6px 0 24px"><span class="chip acc">SKILLS CAN CALL OTHER SKILLS</span></div>
+      <div class="pwrap">
+        <div class="ptab">PROMPT</div>
+        <div class="prompt" style="font-size:19px">
+          <p>These rules apply to more than one of my skills. Move them into <span class="hl">their own skill</span> called <span class="var">[pricing-rules]</span>. In its description, say <span class="hl">exactly when it should be used</span>. Then update my <span class="var">[proposal]</span>, <span class="var">[invoice]</span>, and <span class="var">[renewal]</span> skills to each say: “Before pricing anything, read the <span class="var">[pricing-rules]</span> skill.”</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- S11 · RECAP -->
+  <section class="slide" data-ch="5">
+    <div class="body">
+      <div class="kick">RECAP</div>
+      <h1>Four <em>types</em>.</h1>
+      <div class="recap">
+        <div class="rrow fade" data-s="1" style="--c:var(--sky)">
+          <div class="sort">D</div><div class="rtx"><b>Doers</b> run the task.</div>
+        </div>
+        <div class="rrow fade" data-s="2" style="--c:var(--amber)">
+          <div class="sort">F</div><div class="rtx"><b>Formatters</b> shape the output.</div>
+        </div>
+        <div class="rrow fade" data-s="3" style="--c:var(--jade)">
+          <div class="sort">C</div><div class="rtx"><b>Checkers</b> prove it’s right.</div>
+        </div>
+        <div class="rrow fade" data-s="4" style="--c:var(--violet)">
+          <div class="sort">R</div><div class="rtx"><b>Rules</b> hold what only you know.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+</div>
+
+<script>
+const CH=[
+  {n:'The Sort',a:'#D9A441'},
+  {n:'The First Two',a:'#5B9DF9'},
+  {n:'Checkers',a:'#3FBE8E'},
+  {n:'Rules',a:'#A98BF6'},
+  {n:'The Reuse Test',a:'#46C4D6'},
+  {n:'Recap',a:'#D8CFBD'}
+];
+const deck=document.getElementById('deck');
+const slides=[...document.querySelectorAll('.slide')];
+const nav=document.getElementById('nav');
+const counter=document.getElementById('counter');
+let cur=0,step=0;
+
+/* chapter first-slide index */
+const chStart=CH.map((c,i)=>slides.findIndex(s=>+s.dataset.ch===i));
+
+/* build nav */
+CH.forEach((c,i)=>{
+  const d=document.createElement('div');
+  d.className='nv';
+  d.innerHTML='<span class="mk"></span><span class="lb">'+c.n+'</span>';
+  d.addEventListener('click',()=>go(chStart[i]));
+  nav.appendChild(d);
+});
+const nvs=[...nav.children];
+
+function maxStep(sl){
+  if(sl.dataset.spot) return sl.querySelectorAll('.shi').length;
+  const f=[...sl.querySelectorAll('.fade')].map(e=>+e.dataset.s);
+  return f.length?Math.max(...f):0;
+}
+function minStep(sl){return sl.dataset.spot?1:0}
+
+function render(){
+  slides.forEach((s,i)=>s.classList.toggle('active',i===cur));
+  const sl=slides[cur];
+  sl.querySelectorAll('.shi').forEach(e=>{
+    const v=+e.dataset.s;
+    e.classList.toggle('cur',v===step);
+    e.classList.toggle('dim',v!==step);
+  });
+  sl.querySelectorAll('.fade').forEach(e=>{
+    const v=+e.dataset.s;
+    e.classList.toggle('lit',v===step);
+    e.classList.toggle('done',v<step);
+  });
+  const ch=+sl.dataset.ch;
+  deck.style.setProperty('--accent',CH[ch].a);
+  nvs.forEach((n,i)=>{
+    n.classList.toggle('act',i===ch);
+    n.classList.toggle('done',i<ch);
+    if(i===ch)n.style.setProperty('--accent',CH[ch].a);
+  });
+  counter.textContent=String(cur+1).padStart(2,'0')+' / '+slides.length;
+}
+
+function go(i,s){
+  cur=Math.max(0,Math.min(slides.length-1,i));
+  step=(s===undefined)?minStep(slides[cur]):s;
+  render();
+}
+function next(){
+  const m=maxStep(slides[cur]);
+  if(step<m){step++;render();}
+  else if(cur<slides.length-1){go(cur+1);}
+}
+function prev(){
+  const sl=slides[cur];
+  if(step>minStep(sl)){step--;render();}
+  else if(cur>0){go(cur-1,maxStep(slides[cur-1]));}
+}
+addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'){e.preventDefault();next();}
+  else if(e.key==='ArrowLeft'){e.preventDefault();prev();}
+  else if(e.key==='Home'){e.preventDefault();go(0);}
+  else if(e.key==='End'){e.preventDefault();go(slides.length-1,maxStep(slides[slides.length-1]));}
+});
+
+/* hash jump: #sN or #sN.M */
+function applyHash(){
+  const m=location.hash.match(/^#s(\d+)(?:\.(\d+))?$/);
+  if(m)go(+m[1]-1,m[2]!==undefined?+m[2]:undefined);
+}
+addEventListener('hashchange',applyHash);
+
+/* viewport-fill canvas */
+function fit(){
+  const vw=innerWidth,vh=innerHeight;
+  const W=Math.min(1640,Math.max(1200,720*vw/vh));
+  deck.style.width=W+'px';
+  const s=Math.min(vw/W,vh/720);
+  deck.style.transform='translate(-50%,-50%) scale('+s+')';
+}
+addEventListener('resize',fit);
+
+/* JS-computed arrowheads (stroked, clean tips) */
+const NS='http://www.w3.org/2000/svg';
+function chevron(parent,x,y,ang,color,w){
+  const L=9,a=.46;
+  const p=document.createElementNS(NS,'path');
+  p.setAttribute('d','M '+(x-L*Math.cos(ang-a))+' '+(y-L*Math.sin(ang-a))+' L '+x+' '+y+' L '+(x-L*Math.cos(ang+a))+' '+(y-L*Math.sin(ang+a)));
+  p.setAttribute('fill','none');p.setAttribute('stroke',color);
+  p.setAttribute('stroke-width',w);p.setAttribute('stroke-linecap','round');p.setAttribute('stroke-linejoin','round');
+  parent.appendChild(p);
+}
+document.querySelectorAll('line.arr').forEach(l=>{
+  const x1=+l.getAttribute('x1'),y1=+l.getAttribute('y1'),x2=+l.getAttribute('x2'),y2=+l.getAttribute('y2');
+  chevron(l.parentNode,x2,y2,Math.atan2(y2-y1,x2-x1),l.getAttribute('stroke'),l.getAttribute('stroke-width'));
+});
+document.querySelectorAll('path.arrp').forEach(p=>{
+  const len=p.getTotalLength();
+  const p1=p.getPointAtLength(Math.max(0,len-6)),p2=p.getPointAtLength(len);
+  chevron(p.parentNode,p2.x,p2.y,Math.atan2(p2.y-p1.y,p2.x-p1.x),p.getAttribute('stroke'),p.getAttribute('stroke-width'));
+});
+
+/* S5 check nodes */
+document.querySelectorAll('.chk').forEach(g=>{
+  [60,165,270].forEach(yc=>{
+    const c=document.createElementNS(NS,'circle');
+    c.setAttribute('cx',470);c.setAttribute('cy',yc);c.setAttribute('r',13.5);
+    c.setAttribute('fill','#100E0B');c.setAttribute('stroke','#3FBE8E');c.setAttribute('stroke-width','1.7');
+    g.appendChild(c);
+    const t=document.createElementNS(NS,'path');
+    t.setAttribute('d','M '+464+' '+yc+' L '+468.5+' '+(yc+4.5)+' L '+476+' '+(yc-4.5));
+    t.setAttribute('fill','none');t.setAttribute('stroke','#3FBE8E');t.setAttribute('stroke-width','1.9');
+    t.setAttribute('stroke-linecap','round');t.setAttribute('stroke-linejoin','round');
+    g.appendChild(t);
+  });
+});
+
+window.__deck={
+  go,count:slides.length,
+  cur:()=>cur,step:()=>step,
+  max:i=>maxStep(slides[i])
+};
+
+fit();
+applyHash();
+render();
+</script>
+</body>
+</html>
